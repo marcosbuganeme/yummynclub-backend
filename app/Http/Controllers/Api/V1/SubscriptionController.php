@@ -50,6 +50,13 @@ class SubscriptionController extends Controller
         try {
             $plan = Plan::findOrFail($request->plan_id);
 
+            // Verificar se o plano está ativo
+            if (!$plan->is_active) {
+                return response()->json([
+                    'message' => 'Este plano não está disponível para assinatura.',
+                ], 400);
+            }
+
             $subscription = $this->subscriptionService->createSubscription(
                 $request->user(),
                 $plan,
@@ -65,9 +72,27 @@ class SubscriptionController extends Controller
                     'stripe_price' => $subscription->stripe_price,
                 ],
             ], 201);
-        } catch (\Exception $e) {
+        } catch (\TypeError $e) {
+            LaravelLog::error('Erro de tipo ao criar assinatura', [
+                'error' => $e->getMessage(),
+                'plan_id' => $request->plan_id,
+                'trace' => $e->getTraceAsString(),
+            ]);
+
             return response()->json([
-                'message' => $e->getMessage()], 400);
+                'message' => 'Erro ao processar assinatura. Verifique se o plano está configurado corretamente.',
+                'error' => $e->getMessage(),
+            ], 500);
+        } catch (\Exception $e) {
+            LaravelLog::error('Erro ao criar assinatura', [
+                'error' => $e->getMessage(),
+                'plan_id' => $request->plan_id,
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 400);
         }
     }
 
